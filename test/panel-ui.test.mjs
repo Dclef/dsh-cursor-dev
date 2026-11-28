@@ -48,7 +48,7 @@ async function panel(t, quotaGuard) {
         createElement: element,
         getElementById(id) {
             if (!nodes.has(id)) {
-                const node = element(id === 'model' || id === 'model-family' || id === 'model-tier' || id === 'depth' || id === 'attribution' ? 'select' : 'div');
+                const node = element(id === 'model' || id === 'model-family' || id === 'model-tier' || id === 'depth' || id === 'attribution' || id === 'convos-size' ? 'select' : 'div');
                 // The depth picker is static markup, not built by the script: seed the
                 // three choices its <select> carries, or a read-back would always be ''.
                 if (id === 'depth') {
@@ -102,6 +102,28 @@ async function panel(t, quotaGuard) {
     },
     cells: function () { return $('convos').children; },
     count: function () { return $('convos-count').textContent; },
+    range: function () { return $('convos-range').textContent; },
+    sizes: function () { return $('convos-size').children.map(function (option) { return option.value; }); },
+    pageSize: function (value) {
+      if (value === undefined) return $('convos-size').value;
+      $('convos-size').value = String(value);
+      var change = $('convos-size').listeners.change;
+      if (change) change();
+    },
+    prev: function () { $('convos-prev').listeners.click({ preventDefault: function () {} }); },
+    next: function () { $('convos-next').listeners.click({ preventDefault: function () {} }); },
+    nav: function () {
+      return {
+        prev: $('convos-prev').disabled === true,
+        next: $('convos-next').disabled === true,
+      };
+    },
+    rowKeys: function () {
+      return $('convos').children.map(function (tr) {
+        var link = tr.children[0] && tr.children[0].children[0];
+        return link ? link.textContent : '';
+      });
+    },
     actions: function () {
       var tr = $('convos').children[0];
       return tr ? tr.children[5].children : [];
@@ -306,6 +328,10 @@ test('the history list is bounded and can be folded away, so it cannot grow the 
     assert.match(html, /id="convos-body"/, 'that box wraps the history table');
     assert.match(html, /id="convos-toggle"/, 'and the heading is the control that folds it');
     assert.match(html, /dsh-cursor-dev:convos-folded/, 'the fold choice is remembered per browser');
+    assert.ok(html.indexOf('id="convos-pager"') < html.indexOf('id="convos-body"'),
+        'page controls sit above the scroll box');
+    assert.ok(html.indexOf('id="convos-body"') < html.indexOf('id="convos"'),
+        'the table, not the pager, owns the scroll box');
 });
 
 test('every history row carries a delete control', async t => {
@@ -334,6 +360,116 @@ test('deleting a row arms on the first click and needs a second to fire', async 
     assert.equal(calls[0].method, 'POST');
     assert.match(calls[0].url, /api\/forget\?key=a%3A%3Adefault/);
     assert.equal(p.armed(), '', 'the confirmation is spent');
+});
+
+/** `nav()` is born inside the panel vm, so compare its flags as primitives. */
+function assertNav(nav, prevDisabled, nextDisabled) {
+    assert.equal(nav.prev, prevDisabled);
+    assert.equal(nav.next, nextDisabled);
+}
+
+/** Oldest first on purpose, so a missing sort leaves k01 on screen. */
+function historyRows(count, prefix) {
+    const rows = [];
+    for (let i = 1; i <= count; i++) {
+        rows.push({ key: `${prefix}${String(i).padStart(2, '0')}`, updatedAt: i, model: 'm' });
+    }
+    return rows;
+}
+
+test('history is newest-first and paged by 10, 50, or 100', async t => {
+    const p = await panel(t);
+    const rows = historyRows(63, 'k');
+    p.history(rows);
+    assert.deepEqual(p.sizes(), ['10', '50', '100']);
+    assert.equal(p.pageSize(), '10');
+    assert.equal(p.count(), '63 条', 'the heading keeps the total, not the page');
+    assert.equal(p.range(), '1-10 / 63');
+    assertNav(p.nav(), true, false);
+    assert.deepEqual(p.rowKeys(), ['k63', 'k62', 'k61', 'k60', 'k59', 'k58', 'k57', 'k56', 'k55', 'k54']);
+    assert.equal(p.cells().length, 10);
+
+    p.next();
+    assert.equal(p.range(), '11-20 / 63');
+    assert.equal(p.rowKeys()[0], 'k53', 'page 2 starts at item 11');
+    assert.equal(p.rowKeys().length, 10);
+    assertNav(p.nav(), false, false);
+    p.history(rows);
+    assert.equal(p.range(), '11-20 / 63', 'a refresh keeps the current page');
+    assert.equal(p.pageSize(), '10');
+    assertNav(p.nav(), false, false);
+    p.prev();
+    assert.equal(p.range(), '1-10 / 63');
+    assert.deepEqual(p.rowKeys().slice(0, 1), ['k63']);
+    p.prev();
+    assert.equal(p.range(), '1-10 / 63', 'previous stays put on the first page');
+
+    for (let step = 0; step < 6; step += 1) p.next();
+    assert.equal(p.range(), '61-63 / 63');
+    assert.deepEqual(p.rowKeys(), ['k03', 'k02', 'k01']);
+    assertNav(p.nav(), false, true);
+    p.next();
+    assert.equal(p.range(), '61-63 / 63', 'next stays put on the last page');
+
+    p.pageSize('50');
+    assert.equal(p.pageSize(), '50');
+    assert.equal(p.range(), '1-50 / 63', 'a new page size starts at page 1');
+    assert.equal(p.rowKeys().length, 50);
+    assert.equal(p.rowKeys()[0], 'k63');
+    assert.equal(p.rowKeys()[49], 'k14');
+    assertNav(p.nav(), true, false);
+    p.next();
+    assert.equal(p.range(), '51-63 / 63');
+    assert.equal(p.rowKeys().length, 13);
+    assert.equal(p.rowKeys()[0], 'k13');
+    assertNav(p.nav(), false, true);
+    p.history(rows);
+    assert.equal(p.pageSize(), '50', 'a refresh keeps the page size');
+    assert.equal(p.range(), '51-63 / 63');
+
+    p.pageSize('100');
+    assert.equal(p.range(), '1-63 / 63');
+    assert.equal(p.rowKeys().length, 63);
+    assert.equal(p.rowKeys()[0], 'k63');
+    assert.equal(p.rowKeys()[62], 'k01');
+    assertNav(p.nav(), true, true);
+    assert.equal(p.count(), '63 条');
+
+    p.pageSize('10');
+    for (let step = 0; step < 6; step += 1) p.next();
+    assert.equal(p.range(), '61-63 / 63');
+    p.history(historyRows(12, 's'));
+    assert.equal(p.range(), '11-12 / 12', 'a shorter list clamps to its last page');
+    assert.deepEqual(p.rowKeys(), ['s02', 's01']);
+    assertNav(p.nav(), false, true);
+    assert.equal(p.count(), '12 条');
+
+    p.history([
+        { key: 'tie-a', updatedAt: 5 },
+        { key: 'new', updatedAt: 9 },
+        { key: 'tie-b', updatedAt: 5 },
+        { key: 'zero', updatedAt: 0 },
+        { key: 'missing' },
+        { key: 'bad', updatedAt: 'yesterday' },
+        { key: 'nan', updatedAt: NaN },
+    ]);
+    assert.deepEqual(p.rowKeys(), ['new', 'tie-a', 'tie-b', 'zero', 'missing', 'bad', 'nan']);
+
+    p.lang('en');
+    assert.equal(p.node('convos-size-label').textContent, 'Per page');
+    assert.equal(p.node('convos-prev').textContent, 'Previous');
+    assert.equal(p.node('convos-next').textContent, 'Next');
+    assert.equal(p.count(), '7 rows');
+    p.lang('zh');
+    assert.equal(p.node('convos-prev').textContent, '上一页');
+    assert.equal(p.count(), '7 条');
+
+    p.node('convos-toggle').listeners.click({ preventDefault() {} });
+    assert.equal(p.node('convos-body').style.display, 'none');
+    assert.equal(p.node('convos-pager').style.display, 'none', 'folding hides the pager with the table');
+    p.node('convos-toggle').listeners.click({ preventDefault() {} });
+    assert.equal(p.node('convos-body').style.display, '');
+    assert.equal(p.node('convos-pager').style.display, '');
 });
 
 test('the model search box filters the picker without touching the API', async t => {
