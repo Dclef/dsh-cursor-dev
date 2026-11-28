@@ -55,7 +55,7 @@ flowchart LR
 3. 按 DSH 提示完成加载；涉及后台代码更新时重启 DSH，然后刷新页面。在 Cursor 面板中选择模型并保存。
 4. 明确告诉父模型使用 `cursor_code`，或者用下面的斜杠命令派发第一个任务。
 
-**版本说明（0.12.14）：** 修复新版 Windows Cursor CLI 已登录但用量面板仍提示未登录的问题；插件现在支持当前用户的 DPAPI 凭据存储，无需重新登录或手填令牌。切换 ACP / CLI 传输会等本轮任务结束后再生效，不会打断正在启动或执行的任务。ACP 因模型无效退出时会明确指出模型，而不是只显示连接关闭。Windows 离线回归 329 项：319 通过、10 跳过、0 失败。详见[发布说明](docs/releases/0.12.14.md)及[安装来源与版本](docs/INSTALL.md#2-选择安装来源)。
+**版本说明（0.12.15）：** CLI 传输现在可以并行运行多个 Cursor 子任务：同一会话（含不同代）仍然串行，不同会话同时进行，全局并发上限默认 3，可用 `maxConcurrentRuns`（1–16）调整。ACP 传输不变，仍因全局模型状态整进程串行。同一 `workspaceRoot` 上的并行 CLI 回合共用变更指纹，`changes` 可能包含其他回合改过的文件；需要严格归属时请把子任务分到不同目录或不同文件范围。Windows 离线回归 340 项：330 通过、10 跳过、0 失败。详见[发布说明](docs/releases/0.12.15.md)及[安装来源与版本](docs/INSTALL.md#2-选择安装来源)。
 
 运行要求：DSH `0.2.0-rc.1`、`0.2.0-rc.2`、`0.2.1-rc.1`、`0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.1-rc.4`、`0.2.1-rc.5` 或 `>=0.2.1 <0.3.0` 的稳定版本（当前桌面版运行时为 `0.2.1-rc.5`）；Node.js `^22.19.0 || >=24.0.0`；已登录且可访问服务的 Cursor CLI。原生子智能体功能需要 DSH 的 `subagents`、`agents` 服务，后台任务还需要对应任务服务，建议使用当前 DSH 桌面版。CLI 安装方法见 [Cursor 官方文档](https://cursor.com/docs/cli)。
 
@@ -138,7 +138,7 @@ flowchart LR
 - 会话按 **父代理 ID + `sessionLabel`** 记录。换一个父会话或标签，不会自动接上另一份会话。
 - 改模型可能新起 CLI 进程，并尝试重载已保存的 Cursor 对话。`continueSession:false` 不应被当作清空历史的开关；需要全新上下文时使用新标签或 `resetSession:true`。
 - 重启后的续聊依赖 Cursor 历史及插件映射仍存在；加载失败时会记录原因并回退到新会话。可检查报告中的 `reloaded`。
-- Cursor 的模型选择是 CLI 全局状态，插件串行执行 Cursor 任务。不同标签隔离会话上下文，但不会自动隔离共用工作区的文件。
+- ACP 的模型选择是进程全局状态，ACP 任务仍然串行。CLI 传输按会话串行，不同会话可并行（`maxConcurrentRuns`，默认 3）。不同标签隔离会话上下文。同一 `workspaceRoot` 的并行回合共用变更指纹，严格归属时请拆开目录或文件范围。
 
 ### 原生子智能体支持范围
 
@@ -157,7 +157,8 @@ flowchart LR
 | 插件配置 | 默认值 | 用途 |
 | --- | --- | --- |
 | `model` | 空字符串 | 面板未设置时的 Cursor 模型 |
-| `maxLiveSessions` | `3` | 最多保留的 CLI 进程数，任务仍然串行 |
+| `maxLiveSessions` | `3` | 池里最多保留的会话数。正在执行的 CLI 回合不会被挤掉 |
+| `maxConcurrentRuns` | `3` | CLI 同时进行的回合上限（1–16）。同一会话仍串行；ACP 忽略此项 |
 | `sessionIdleMinutes` | `15` | 空闲进程回收时间 |
 | `maxScanFiles` | `20000` | 工作区变更扫描的文件数量上限 |
 | `toolName` | `cursor_code` | 编码工具的注册名 |
@@ -240,7 +241,7 @@ See the [installation guide](docs/INSTALL.md) for detailed setup and troubleshoo
 3. Restart DSH when backend changes require it, then refresh the page. Open the Cursor panel under `/plugins/dsh-cursor-dev/`, select a model and save it. The history list keeps one row per run forever, so it sits in a height-capped scroll box and folds away when you click its heading (the choice is remembered); a row's **Delete** link clears that run's index record, journal and mirrored child — the same chain `resetSession` uses — and arms on the first click so the irreversible second click is deliberate.
 4. Ask the parent to use `cursor_code`, or send `/cursor-subagent` followed by a complete task. The command dispatches directly and hands a completion or failure summary back to the original parent.
 
-Version `0.12.14` fixes the usage panel incorrectly reporting that a signed-in user is logged out on newer Windows Cursor CLI builds. The plugin reads the current user’s DPAPI credential store without requiring another sign-in or a manually supplied token. ACP / CLI transport changes take effect after the current turn, including when a turn is still starting. If the CLI exits after rejecting a model, the ACP error identifies that model rather than reporting only a closed connection. Windows offline verification: 329 tests, 319 passed, 10 skipped, zero failures. See the [release notes](docs/releases/0.12.14.md).
+Version `0.12.15` lets the CLI transport run Cursor subagents in parallel: one conversation stays serial, different conversations overlap, and the cap defaults to 3 (`maxConcurrentRuns`, 1–16). ACP is unchanged and still serialized because its model selection is global. Concurrent CLI turns that share a workspaceRoot share the filesystem fingerprint, so `changes` may include files another turn edited; use disjoint directories or file scopes when attribution matters. Windows offline verification: 340 tests, 330 passed, 10 skipped, zero failures. See the [release notes](docs/releases/0.12.15.md).
 
 Requirements: DSH `0.2.0-rc.1`, `0.2.0-rc.2`, `0.2.1-rc.1`, `0.2.1-rc.2`, `0.2.1-rc.3`, `0.2.1-rc.4`, `0.2.1-rc.5` or a stable version `>=0.2.1 <0.3.0` (the current desktop runtime is `0.2.1-rc.5`); Node.js `^22.19.0 || >=24.0.0`; an authenticated Cursor CLI account with service access. Native dispatch additionally needs DSH's `subagents` and `agents` services, and background runs need the host's job services. A current DSH desktop installation is recommended.
 
@@ -250,7 +251,7 @@ Requirements: DSH `0.2.0-rc.1`, `0.2.0-rc.2`, `0.2.1-rc.1`, `0.2.1-rc.2`, `0.2.1
 - The child receives the delegated task and its own Cursor history, not the whole parent conversation. Include the context it needs.
 - Use the same `sessionLabel` and `continueSession: true` for follow-ups from the same parent. Use a new label or `resetSession: true` to start without the previous mapping. `continueSession: false` alone does not guarantee an empty persistent history.
 - A model change may start another CLI process and reload the saved Cursor conversation. Recovery depends on the saved records still being available; load failure falls back to a new session.
-- Cursor runs are serialized because its model selection is global. Labels isolate conversation context, not files in a shared workspace.
+- ACP runs stay serialized because its model selection is global. CLI runs different conversations concurrently, capped by `maxConcurrentRuns` (default 3); one conversation stays serial. Labels isolate conversation context. Concurrent CLI turns that share a workspaceRoot can report each other's file changes.
 - The parent must support tool calling and have the tool enabled. Installing this plugin does not force every parent to delegate automatically. Other chat applications require a separate integration; this package is not a general MCP server.
 
 The default model order is call argument → saved panel choice → plugin configuration → CLI default. In the current source, locking the panel choice overrides a per-call model argument. Auto and `default[]` are the same choice. The returned `modelSource` and `requestedModel` explain the selection.

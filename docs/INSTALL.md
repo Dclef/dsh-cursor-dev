@@ -38,7 +38,7 @@ agent status --format json
 
 ## 2. 选择安装来源
 
-**当前源码版本：** `0.12.14`。本版兼容新版 Windows Cursor CLI 的 DPAPI 登录存储，修复用量面板误报未登录；切换 ACP / CLI 不会打断正在启动或执行的任务；ACP 拒绝模型时会给出明确原因。Windows 离线回归 329 项：319 通过、10 跳过、0 失败。开发基线、兼容范围与依赖不变。详见[发布说明](releases/0.12.14.md)。
+**当前源码版本：** `0.12.15`。CLI 传输可并行运行不同会话的 Cursor 子任务，同一会话仍串行，并发上限由 `maxConcurrentRuns` 控制（默认 3）；ACP 仍全局串行。同一工作区的并行回合可能把彼此的文件改动算进 `changes`。Windows 离线回归 340 项：330 通过、10 跳过、0 失败。开发基线、兼容范围与依赖不变。详见[发布说明](releases/0.12.15.md)。
 
 | 你要安装的内容 | 安装来源 |
 | --- | --- |
@@ -46,7 +46,7 @@ agent status --format json
 | npm 公共源上的已发布版本 | `dsh-cursor-dev`（`0.11.0` 起可用，按包内 `files` 白名单安装，版本以 npm 的 `latest` 标签为准） |
 | 公开仓库的当前版本（推荐） | `git+https://github.com/Dclef/dsh-cursor-dev.git` |
 | 你本地的源码目录 | 该目录的绝对路径，例如 `D:/plugins/dsh-cursor-dev` |
-| 维护者提供的源码快照或发布包 | `.tgz` 文件的绝对路径，例如 `D:/Downloads/dsh-cursor-dev-0.12.14.tgz` |
+| 维护者提供的源码快照或发布包 | `.tgz` 文件的绝对路径，例如 `D:/Downloads/dsh-cursor-dev-0.12.15.tgz` |
 
 表中本地路径是示例，需要换成实际位置。npm 来源取 registry 上发布的最新版本；Git 来源会取得仓库默认分支的最新提交；`.tgz` 是某一刻的固定快照——要跟进后续改动就用 Git 来源。
 
@@ -88,7 +88,7 @@ dsh plugin add "/home/you/plugins/dsh-cursor-dev"
 安装收到的包：
 
 ```powershell
-dsh plugin add "D:/Downloads/dsh-cursor-dev-0.12.14.tgz"
+dsh plugin add "D:/Downloads/dsh-cursor-dev-0.12.15.tgz"
 ```
 
 终端没有 `dsh` 命令时，使用桌面插件管理即可。不要把在任意项目目录执行 `npm install` 当成已经在 DSH 当前 profile 中启用插件。
@@ -206,10 +206,10 @@ continueSession 设为 true。让 Cursor 说明上一轮做了什么，再核对
 | 更新后页面还是旧的 | 检查更新的是当前 profile 中实际加载的包，再重启 DSH 并刷新浏览器；只修改另一份源码不会自动更新所有安装副本 |
 | 续聊没有原来的内容 | 确认父会话、`sessionLabel` 和工作区；检查是否重置过映射、删除过 Cursor 记录，或发生了加载失败回退 |
 | 想彻底开始新任务 | 使用新 `sessionLabel`，或对原标签设置 `resetSession:true`；不要只依赖 `continueSession:false` 清空历史 |
-| 提交几个任务但只运行一个 | 插件为避免 Cursor 的全局模型状态互相干扰，串行执行任务；后台派发也不会取消这个限制 |
+| 提交几个任务但只运行一个 | ACP 仍全局串行。CLI 按会话串行，不同会话可并行，上限是 `maxConcurrentRuns`（默认 3）。同一工作区的并行任务可能把对方的文件改动算进 `changes` |
 | 旧会话报工具生命周期日志损坏 | 更新镜像写入代码可防止新增同类错误；已经损坏的旧日志仍需要备份后单独修复，升级不会自动改写它们 |
 
-CLI 模型切换与任务执行使用同一个全局锁。进程可以缓存和回收，会话本身则通过 Cursor 持久存储恢复；“新起进程”不等于“全新历史”。
+ACP 的模型切换与任务执行仍使用同一个全局锁。CLI 传输按会话串行，并发上限为 `maxConcurrentRuns`。进程可以缓存和回收，会话本身则通过 Cursor 持久存储恢复；“新起进程”不等于“全新历史”。正在执行的 CLI 回合不会被空闲回收或传输切换拆掉，已排队的回合也会等它结束后再换传输。
 
 ## 7. 维护者分发前检查
 

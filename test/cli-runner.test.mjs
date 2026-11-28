@@ -75,6 +75,8 @@ test('the tier reaches the argv as the CLI alias, never a bracket id', async () 
         'the alias the CLI lists is what selects a tier; a bracket id is rejected');
     assert.ok(argv.includes('-p'), 'the CLI transport drives the one-shot entry point');
     assert.ok(argv.includes('--trust'), 'the child runs unattended in the parent workspace');
+    assert.ok(argv.includes('--force'),
+        '--trust alone still refuses every command outside the CLI allowlist, and -p cannot prompt');
     assert.ok(argv.includes('stream-json'));
 });
 

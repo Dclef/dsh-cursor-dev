@@ -274,6 +274,7 @@ test('every lib module imports and the entry point is a valid plugin', async () 
     assert.equal(config.toolName, 'cursor_code');
     assert.equal(config.model, '');
     assert.equal(config.maxLiveSessions, 3);
+    assert.equal(config.maxConcurrentRuns, 3);
     assert.equal(config.sessionIdleMinutes, 15);
     assert.equal(config.maxScanFiles, 20000);
     assert.equal(config.usageUi, true);
@@ -383,7 +384,7 @@ test('apply() mounts the tool and the HTTP routes against the host contract', as
         assert.deepEqual(registered.parameters.required, ['task']);
         assert.equal(registered.output.schema.type, 'object');
         assert.equal(typeof registered.execute, 'function');
-        assert.equal(registered.isConcurrencySafe({ task: 'x' }), false);
+        assert.equal(registered.isConcurrencySafe({ task: 'x' }), true);
 
         // The HTTP surfaces ask for the service instead of racing it, and the
         // command mounts through its own optional dependency, so a headless host
