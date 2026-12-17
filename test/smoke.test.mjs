@@ -292,7 +292,7 @@ test('the package manifest is installable as a DSH bundle', async () => {
     assert.equal(manifest.main, 'lib/index.js');
     assert.equal(
         manifest.engines?.dsh,
-        '0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || >=0.2.1-rc.2 <0.3.0-0',
+        '>=0.2.0-rc.1',
     );
     assert.equal(manifest.devDependencies?.['@deepseek-ai/dsh'], '0.2.1-rc.5');
     assert.equal(manifest.dependencies?.['@deepseek-ai/dsh'], undefined);

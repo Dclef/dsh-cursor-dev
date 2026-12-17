@@ -55,9 +55,9 @@ flowchart LR
 3. 按 DSH 提示完成加载；涉及后台代码更新时重启 DSH，然后刷新页面。在 Cursor 面板中选择模型并保存。
 4. 明确告诉父模型使用 `cursor_code`，或者用下面的斜杠命令派发第一个任务。
 
-**版本说明（0.12.15）：** CLI 传输现在可以并行运行多个 Cursor 子任务：同一会话（含不同代）仍然串行，不同会话同时进行，全局并发上限默认 3，可用 `maxConcurrentRuns`（1–16）调整。ACP 传输不变，仍因全局模型状态整进程串行。同一 `workspaceRoot` 上的并行 CLI 回合共用变更指纹，`changes` 可能包含其他回合改过的文件；需要严格归属时请把子任务分到不同目录或不同文件范围。Windows 离线回归 340 项：330 通过、10 跳过、0 失败。详见[发布说明](docs/releases/0.12.15.md)及[安装来源与版本](docs/INSTALL.md#2-选择安装来源)。
+**版本说明（0.12.16）：** 面板历史会话现在分页显示：按最近活动排序，默认每页 10 条，可选 10 / 50 / 100，「上一页 / 下一页」翻页，列表折叠时分页条一起收起。声明的 DSH 兼容范围放宽为 `>=0.2.0-rc.1`，覆盖 0.2.x 与 0.3.x（旧范围在 `<0.3.0-0` 处截断，`0.3.0-rc.2` 会被判为不兼容）。Windows 离线回归 341 项：331 通过、10 跳过、0 失败。详见[发布说明](docs/releases/0.12.16.md)及[安装来源与版本](docs/INSTALL.md#2-选择安装来源)。
 
-运行要求：DSH `0.2.0-rc.1`、`0.2.0-rc.2`、`0.2.1-rc.1`、`0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.1-rc.4`、`0.2.1-rc.5` 或 `>=0.2.1 <0.3.0` 的稳定版本（当前桌面版运行时为 `0.2.1-rc.5`）；Node.js `^22.19.0 || >=24.0.0`；已登录且可访问服务的 Cursor CLI。原生子智能体功能需要 DSH 的 `subagents`、`agents` 服务，后台任务还需要对应任务服务，建议使用当前 DSH 桌面版。CLI 安装方法见 [Cursor 官方文档](https://cursor.com/docs/cli)。
+运行要求：DSH `>=0.2.0-rc.1`，含 0.2.x 与 0.3.x 的预发布和稳定版本（当前桌面版运行时为 `0.3.0-rc.2`）；Node.js `^22.19.0 || >=24.0.0`；已登录且可访问服务的 Cursor CLI。原生子智能体功能需要 DSH 的 `subagents`、`agents` 服务，后台任务还需要对应任务服务，建议使用当前 DSH 桌面版。CLI 安装方法见 [Cursor 官方文档](https://cursor.com/docs/cli)。
 
 ### 三个入口
 
@@ -241,9 +241,9 @@ See the [installation guide](docs/INSTALL.md) for detailed setup and troubleshoo
 3. Restart DSH when backend changes require it, then refresh the page. Open the Cursor panel under `/plugins/dsh-cursor-dev/`, select a model and save it. The history list keeps one row per run forever, so it sits in a height-capped scroll box and folds away when you click its heading (the choice is remembered); a row's **Delete** link clears that run's index record, journal and mirrored child — the same chain `resetSession` uses — and arms on the first click so the irreversible second click is deliberate.
 4. Ask the parent to use `cursor_code`, or send `/cursor-subagent` followed by a complete task. The command dispatches directly and hands a completion or failure summary back to the original parent.
 
-Version `0.12.15` lets the CLI transport run Cursor subagents in parallel: one conversation stays serial, different conversations overlap, and the cap defaults to 3 (`maxConcurrentRuns`, 1–16). ACP is unchanged and still serialized because its model selection is global. Concurrent CLI turns that share a workspaceRoot share the filesystem fingerprint, so `changes` may include files another turn edited; use disjoint directories or file scopes when attribution matters. Windows offline verification: 340 tests, 330 passed, 10 skipped, zero failures. See the [release notes](docs/releases/0.12.15.md).
+Version `0.12.16` paginates the panel's history list: newest activity first, 10 rows per page by default with 10 / 50 / 100 selectable, Previous / Next buttons, and the pager folds away together with the list. The declared DSH range is now `>=0.2.0-rc.1`, covering 0.2.x and 0.3.x (the old range stopped at `<0.3.0-0`, so `0.3.0-rc.2` was rejected as incompatible). Windows offline verification: 341 tests, 331 passed, 10 skipped, zero failures. See the [release notes](docs/releases/0.12.16.md).
 
-Requirements: DSH `0.2.0-rc.1`, `0.2.0-rc.2`, `0.2.1-rc.1`, `0.2.1-rc.2`, `0.2.1-rc.3`, `0.2.1-rc.4`, `0.2.1-rc.5` or a stable version `>=0.2.1 <0.3.0` (the current desktop runtime is `0.2.1-rc.5`); Node.js `^22.19.0 || >=24.0.0`; an authenticated Cursor CLI account with service access. Native dispatch additionally needs DSH's `subagents` and `agents` services, and background runs need the host's job services. A current DSH desktop installation is recommended.
+Requirements: DSH `>=0.2.0-rc.1`, including prereleases and stable versions of 0.2.x and 0.3.x (the current desktop runtime is `0.3.0-rc.2`); Node.js `^22.19.0 || >=24.0.0`; an authenticated Cursor CLI account with service access. Native dispatch additionally needs DSH's `subagents` and `agents` services, and background runs need the host's job services. A current DSH desktop installation is recommended.
 
 ### Parent-to-child contract
 
